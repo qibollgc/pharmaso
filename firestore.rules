@@ -1,0 +1,229 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // ---- Validation Blueprints (synced with firebase-blueprint.json) ----
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isOptString(data, 'photoUrl', 500)
+        && isOptString(data, 'defaultDepo', 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomMedicine(data, userId, medicineId) {
+      return data.id is string && data.id == medicineId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.namaObat is string && data.namaObat.size() >= 1 && data.namaObat.size() <= 160
+        && data.namaPabrik is string && data.namaPabrik.size() <= 120
+        && data.kategori is string && data.kategori.size() >= 1 && data.kategori.size() <= 80
+        && data.satuan is string && data.satuan.size() >= 1 && data.satuan.size() <= 40
+        && isOptString(data, 'defaultNoBatch', 64)
+        && isOptString(data, 'defaultExp', 20)
+        && isOptNumber(data, 'defaultStockKom', 0, 10000000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockOpnameSession(data, userId, sessionId) {
+      return data.id is string && data.id == sessionId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.periode is string && data.periode.size() >= 1 && data.periode.size() <= 80
+        && data.depo is string && data.depo.size() >= 1 && data.depo.size() <= 100
+        && data.kategori is string && data.kategori.size() >= 1 && data.kategori.size() <= 100
+        && isOptString(data, 'petugas', 120)
+        && isOptString(data, 'catatan', 500)
+        && data.status is string && data.status in ['draft', 'final']
+        && data.totalItem is number && data.totalItem >= 0 && data.totalItem <= 10000
+        && data.totalSesuai is number && data.totalSesuai >= 0 && data.totalSesuai <= 10000
+        && data.totalKurang is number && data.totalKurang >= 0 && data.totalKurang <= 10000
+        && data.totalLebih is number && data.totalLebih >= 0 && data.totalLebih <= 10000
+        && data.totalSelisih is number && data.totalSelisih >= -100000000 && data.totalSelisih <= 100000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockOpnameItem(data, userId, sessionId, itemId) {
+      return data.id is string && data.id == itemId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.sessionId is string && data.sessionId == sessionId && isValidId(data.sessionId)
+        && data.medicineId is string && data.medicineId.size() >= 1 && data.medicineId.size() <= 128 && isValidId(data.medicineId)
+        && data.namaObat is string && data.namaObat.size() >= 1 && data.namaObat.size() <= 160
+        && data.namaPabrik is string && data.namaPabrik.size() <= 120
+        && isOptString(data, 'kategori', 80)
+        && isOptString(data, 'satuan', 40)
+        && data.exp is string && data.exp.size() <= 20
+        && data.noBatch is string && data.noBatch.size() <= 64
+        && data.stockKom is number && data.stockKom >= 0 && data.stockKom <= 10000000
+        && data.stockFisik is number && data.stockFisik >= 0 && data.stockFisik <= 10000000
+        && data.selisih is number && data.selisih >= -10000000 && data.selisih <= 10000000
+        && math.abs(data.selisih - (data.stockFisik - data.stockKom)) < 0.001
+        && data.ket is string && data.ket.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Users (Private Profile) ----
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'photoUrl', 'defaultDepo', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'defaultDepo', 'updatedAt']);
+      allow delete: if false;
+
+      // ---- Custom Medicines Catalog ----
+      match /medicines/{medicineId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(medicineId);
+        allow list: if isOwner(userId);
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(medicineId)
+          && incoming().keys().hasAll(['id', 'ownerId', 'namaObat', 'namaPabrik', 'kategori', 'satuan', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['id', 'ownerId', 'namaObat', 'namaPabrik', 'kategori', 'satuan', 'defaultNoBatch', 'defaultExp', 'defaultStockKom', 'createdAt', 'updatedAt'])
+          && isValidCustomMedicine(incoming(), userId, medicineId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(medicineId)
+          && isValidCustomMedicine(incoming(), userId, medicineId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['namaObat', 'namaPabrik', 'kategori', 'satuan', 'defaultNoBatch', 'defaultExp', 'defaultStockKom', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(medicineId);
+      }
+
+      // ---- Stock Opname Sessions ----
+      match /sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && incoming().keys().hasAll(['id', 'ownerId', 'periode', 'depo', 'kategori', 'status', 'totalItem', 'totalSesuai', 'totalKurang', 'totalLebih', 'totalSelisih', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['id', 'ownerId', 'periode', 'depo', 'kategori', 'petugas', 'catatan', 'status', 'totalItem', 'totalSesuai', 'totalKurang', 'totalLebih', 'totalSelisih', 'createdAt', 'updatedAt'])
+          && isValidStockOpnameSession(incoming(), userId, sessionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidStockOpnameSession(incoming(), userId, sessionId)
+          && existing().status == 'draft'
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['periode', 'depo', 'kategori', 'petugas', 'catatan', 'totalItem', 'totalSesuai', 'totalKurang', 'totalLebih', 'totalSelisih', 'updatedAt'])
+            || (incoming().status == 'final' && incoming().diff(existing()).affectedKeys().hasOnly(['periode', 'depo', 'kategori', 'petugas', 'catatan', 'status', 'totalItem', 'totalSesuai', 'totalKurang', 'totalLebih', 'totalSelisih', 'updatedAt']))
+          );
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+
+        // ---- Filled Stock Opname Line Items (Subcollection) ----
+        match /items/{itemId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(sessionId) && isValidId(itemId);
+          allow list: if isOwner(userId);
+          allow create: if isVerifiedUser()
+            && isOwner(userId)
+            && isValidId(userId)
+            && isValidId(sessionId)
+            && isValidId(itemId)
+            && incoming().keys().hasAll(['id', 'ownerId', 'sessionId', 'medicineId', 'namaObat', 'namaPabrik', 'exp', 'noBatch', 'stockKom', 'stockFisik', 'selisih', 'ket', 'createdAt', 'updatedAt'])
+            && incoming().keys().hasOnly(['id', 'ownerId', 'sessionId', 'medicineId', 'namaObat', 'namaPabrik', 'kategori', 'satuan', 'exp', 'noBatch', 'stockKom', 'stockFisik', 'selisih', 'ket', 'createdAt', 'updatedAt'])
+            && isValidStockOpnameItem(incoming(), userId, sessionId, itemId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId))
+            && getAfter(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId)).data.ownerId == userId
+            && (!exists(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId)) || get(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId)).data.status == 'draft');
+          allow update: if isVerifiedUser()
+            && isOwner(userId)
+            && isValidId(userId)
+            && isValidId(sessionId)
+            && isValidId(itemId)
+            && isValidStockOpnameItem(incoming(), userId, sessionId, itemId)
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().sessionId == existing().sessionId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['medicineId', 'namaObat', 'namaPabrik', 'kategori', 'satuan', 'exp', 'noBatch', 'stockKom', 'stockFisik', 'selisih', 'ket', 'updatedAt'])
+            && get(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId)).data.status == 'draft';
+          allow delete: if isVerifiedUser()
+            && isOwner(userId)
+            && isValidId(userId)
+            && isValidId(sessionId)
+            && isValidId(itemId)
+            && (
+              !existsAfter(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId))
+              || get(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId)).data.status == 'draft'
+            );
+        }
+      }
+    }
+  }
+}

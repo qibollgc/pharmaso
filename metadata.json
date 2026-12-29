@@ -1,0 +1,6 @@
+{
+  "name": "PharmaSO — Stock Opname Obat",
+  "description": "Aplikasi form isian dan pencatatan data Stock Opname obat lengkap sesuai format blanko SO dengan penyimpanan Firebase, rekap otomatis, cetak PDF, dan ekspor CSV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

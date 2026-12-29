@@ -1,0 +1,269 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna privat pemilik data stock opname.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Firebase Auth pemilik profil."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama tampilan pengguna."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "URL foto profil pengguna."
+        },
+        "defaultDepo": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Depo farmasi default pilihan pengguna."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (serverTimestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan dokumen (serverTimestamp)."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "CustomMedicine": {
+      "title": "CustomMedicine",
+      "description": "Master obat tambahan atau hasil suntingan yang disimpan pengguna.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaObat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "namaPabrik": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kategori": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "satuan": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "defaultNoBatch": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "defaultExp": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "defaultStockKom": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "namaObat", "namaPabrik", "kategori", "satuan", "createdAt", "updatedAt"]
+    },
+    "StockOpnameSession": {
+      "title": "StockOpnameSession",
+      "description": "Header sesi blanko Stock Opname (periode, depo, kategori, dan ringkasan).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "periode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "depo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "kategori": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "petugas": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "catatan": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "final"]
+        },
+        "totalItem": {
+          "type": "number"
+        },
+        "totalSesuai": {
+          "type": "number"
+        },
+        "totalKurang": {
+          "type": "number"
+        },
+        "totalLebih": {
+          "type": "number"
+        },
+        "totalSelisih": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "periode", "depo", "kategori", "status", "totalItem", "totalSesuai", "totalKurang", "totalLebih", "totalSelisih", "createdAt", "updatedAt"]
+    },
+    "StockOpnameItem": {
+      "title": "StockOpnameItem",
+      "description": "Baris obat yang sudah diisi dan masuk ke data Stock Opname sesi.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "medicineId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaObat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "namaPabrik": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kategori": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "satuan": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "exp": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "noBatch": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "stockKom": {
+          "type": "number"
+        },
+        "stockFisik": {
+          "type": "number"
+        },
+        "selisih": {
+          "type": "number"
+        },
+        "ket": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "sessionId", "medicineId", "namaObat", "namaPabrik", "exp", "noBatch", "stockKom", "stockFisik", "selisih", "ket", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil privat pengguna pemilik sesi stock opname."
+    },
+    "/users/{userId}/medicines/{medicineId}": {
+      "schema": { "$ref": "#/entities/CustomMedicine" },
+      "description": "Katalog obat kustom tambahan milik pengguna."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StockOpnameSession" },
+      "description": "Header sesi blanko Stock Opname (Periode, Depo, Kategori)."
+    },
+    "/users/{userId}/sessions/{sessionId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/StockOpnameItem" },
+      "description": "Daftar baris obat yang diisi dan masuk ke data Stock Opname."
+    }
+  }
+}
